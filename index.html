@@ -225,8 +225,8 @@
   <section id="legacy-cutscene" class="hidden">
     <div>
       <div class="puppy-mark">V</div>
-      <h2>SØNNENS VALP</h2>
-      <p>Han sitter igjen alene — den lille valpen hans er alt som blir igjen av familien.</p>
+      <h2>PAPPAHUNDEN ER DØD</h2>
+      <p>Jeg og sønnen hans sitter igjen. Kun valpen er igjen av familien min.</p>
       <button class="menu-btn" id="continue-after-puppy">Fortsett historien</button>
     </div>
   </section>
@@ -353,7 +353,7 @@
       let disease=life.diseases.length?life.diseases.join(", "):"Ingen registrerte sykdommer";
       let prison=life.prisonDays?` | Fengsel: ${life.prisonDays} dager igjen`:"";
       let care=life.care!="Ingen"?` | ${life.care}`:"";
-      statusBox.innerHTML=`<strong>${life.age} år</strong> · Helse ${life.health}% · Fellesskap ${life.social}%<br>${disease}${prison}${care}<br>${life.children} barn · ${life.money} kr`;
+      statusBox.innerHTML=`<strong>${life.age} år</strong> · ${life.role||"Ubestemt livsstil"} · Helse ${life.health}% · Fellesskap ${life.social}%<br>${disease}${prison}${care}<br>${life.children} barn · ${life.money} kr`;
     }
     function toastMsg(s){toast.textContent=s;toast.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove("show"),2400);}
     function showDialog(title,desc,content){
@@ -402,6 +402,9 @@
       wrap.append(p);
       [["Lev ett år",()=>{if(life.deceased)return;life.age++;life.health=Math.max(20,life.health-(life.age>=60?2:1));if(life.age>=65&&!life.diseases.includes("Artrose"))life.diseases.push("Artrose");if(life.age>=78&&!life.diseases.includes("Minnesvikt"))life.diseases.push("Minnesvikt");save();openCharacter();}],
        ["Lev fem år",()=>{for(let i=0;i<5;i++){if(life.deceased)break;life.age++;life.health=Math.max(20,life.health-(life.age>=60?2:1));}save();openCharacter();}],
+       ["Velg lovlig livsstil",()=>{life.role="Lovlig";save();toastMsg("Livsstil endret til Lovlig.");openCharacter();}],
+       ["Velg kriminell livsstil",()=>{life.role="Kriminell";save();toastMsg("Livsstil endret til Kriminell.");openCharacter();}],
+       ["Velg dobbeltliv",()=>{life.role="Dobbeltliv";save();toastMsg("Livsstil endret til Dobbeltliv.");openCharacter();}],
        ["Ta omsorg for to barn",()=>{if(life.age<18){toastMsg("Barneomsorg låses til 18 år.");return;}life.children=life.children||2;life.social=Math.min(100,life.social+10);save();openCharacter();}],
        ["Start voksenforhold",()=>{if(life.age<18){toastMsg("Voksenforhold låses til 18 år.");return;}life.relationships=["Hovedforhold"];save();openCharacter();}],
        ["Diskuter trekantforhold",()=>{if(life.age<18){toastMsg("Voksenforhold låses til 18 år.");return;}life.relationships=["Åpent forhold under diskusjon"];save();openCharacter();}],
@@ -439,18 +442,10 @@
     }
     function continueAfterPuppy(){
       document.querySelector("#legacy-cutscene").classList.add("hidden");
-      showCutscene();
+      enterGame();
     }
     function endIntro(){showLegacyCutscene();}
-    function chooseRole(){
-      const w=document.createElement("div");w.className="choices";
-      [["Lovlig","Stabil jobb, politikk og sivil trygghet"],["Kriminell","Risiko, ulovlige nettverk og fengsel"],["Dobbeltliv","Lovlig fasade og skjult kriminell verden"]].forEach(([role,desc])=>{
-        const b=document.createElement("button");b.className="choice";b.innerHTML=`<strong>${role}</strong><br><span>${desc}</span>`;
-        b.onclick=()=>{life.role=role;save();dialog.close();startIntro();};w.append(b);
-      });
-      showDialog("Velg livsstil","Du kan etter hvert ta nye valg og endre retning.",w);
-    }
-    function startGame(){chooseRole();}
+    function startGame(){startIntro();}
     introVideo.onended=endIntro;
     document.querySelector("#skip-intro").onclick=endIntro;
     document.querySelector("#enter-game").onclick=enterGame;
