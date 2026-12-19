@@ -244,6 +244,11 @@
         <button class="building-marker" style="left:830px;top:520px" data-location="hospital">+</button>
         <button class="building-marker" style="left:1180px;top:470px" data-location="prison">F</button>
         <button class="building-marker" style="left:470px;top:560px" data-location="child">B</button>
+        <button class="building-marker" style="left:900px;top:630px" data-location="police">P</button>
+        <button class="building-marker" style="left:720px;top:690px" data-location="rehab">R</button>
+        <button class="building-marker" style="left:205px;top:610px" data-location="house">H</button>
+        <button class="building-marker" style="left:1080px;top:200px" data-location="hotel">H</button>
+        <button class="building-marker" style="left:1300px;top:680px" data-location="underworld">U</button>
       </div>
     </div>
     <header id="hud">
@@ -314,7 +319,9 @@
       palace:{name:"Slottet",desc:"Fiktiv kongefamilie og kulturelle arrangementer.",choices:[
         ["Besøk slottsparken","Parken er åpen","Utforsk parken"],
         ["Be om omvisning","Omvisningen krever avtale","Vent på svar"],
-        ["Hjelp veldedighetsdagen","Du får frivilligoppdrag","Frivilligoppdrag"]
+        ["Møte den fiktive kongefamilien","Familien er avskilt fra virkelige personer","Fiktivt møte"],
+        ["Hjelp veldedighetsdagen","Du får frivilligoppdrag","Frivilligoppdrag"],
+        ["Planlegg et risikabelt inngrep","Politiet og Slottets sikkerhet reagerer; ingen teknisk metode vises","Sikkerhetsalarm"]
       ]},
       court:{name:"Oslo tingrett",desc:"Dom, forsvarer, bevis og soningsavgjørelse.",choices:[
         ["Be om forsvarer","Rettssaken får lovlig bistand","Forbered forsvaret"],
@@ -345,6 +352,22 @@
         ["Kort rehab","Bevegelighet og helse bedres","Kort rehab"],
         ["Lang rehab","Målrettet behandling pågår","Lang rehab"],
         ["Palliativ omsorg","Værdig omsorg og pårørende","Palliativ omsorg"]
+      ]},
+      house:{name:"Privat hus",desc:"Alle hus i byen har lovlig inngang, avtalt møte eller risikable ulovlige valg.",choices:[
+        ["Ring på døren","Lovlig kontakt eller avslag","Avtalt besøk"],
+        ["Søk mistet eiendel","Henvendelse til politiet eller eier","Eiendelskontakt"],
+        ["Risikabelt inngrep","Ingen teknisk fremgangsmåte; politiet og retten reagerer","Hus-sak"]
+      ]},
+      hotel:{name:"Oslo hotell",desc:"Rom, møter, ankomster og kriminalitet etter lovlig resepsjonskontakt.",choices:[
+        ["Bestill lovlig rom","Resepsjonen registrerer oppholdet","Rom bekreftet"],
+        ["Møte en kontakt i lobbyen","Møtet kan være fredelig eller risikabelt","Lobbykontakt"],
+        ["Risikabelt rominngrep","Ingen verktøy eller metode vises; dom og soning kan følge","Hotelsak"]
+      ]},
+      underworld:{name:"Fiktivt kriminelt nettverk",desc:"Ikke-visuelt kriminelle organisasjoner med rettssystemkonsekvenser.",choices:[
+        ["Avslå nettverkets oppdrag","Du holder deg lovlig og mister deltakelse","Ingen konflikt"],
+        ["Levere eiendeler tilbake","Politiet og rettssystemet får kontroll","Lovlig oppgjør"],
+        ["Risikosak: kidnapping eller ran","Hendelsen er fiktiv og konsekvensbasert; ingen fremgangsmåte vises","Rettssak"],
+        ["Risikosak: død og våpen","Ingen våpeninstruks eller metode vises; etterforskning og dom følger","Alvorlig rettssak"]
       ]}
     };
 
@@ -366,6 +389,30 @@
       loc.choices.forEach(([label,result,next])=>{
         const b=document.createElement("button");b.className="choice";b.textContent=label;
         b.onclick=()=>{
+          if(id==="underworld"&&label.includes("Risikosak")){
+            life.prisonDays=life.prisonDays|| (label.includes("død")?365:180);
+            life.prisonReason=label.includes("død")?"Alvorlig fiktiv voldssak":"Fiktiv kidnapping eller ran";
+            life.criminalRecord=(life.criminalRecord||[]).concat(life.prisonReason);
+            playCinematic("KRIMINELL KONFLIKT","Hendelsen får politiet, retten og fengselet til å reagere. Ingen metode eller våpenhandling vises.");
+          }
+          if((id==="house"||id==="hotel")&&label.includes("Risikabelt")){
+            life.inspectionRisk=Math.min(100,(life.inspectionRisk||0)+25);
+            life.prisonDays=life.prisonDays||7;
+            life.prisonReason=id==="house"?"Dom for inngrep i privat bolig":"Dom for inngrep på hotell";
+            playCinematic(id==="house"?"PRIVAT HUS":"HOTELL","Det risikable valget utløser etterforskning. Christoffer møter rettssystemets konsekvenser.");
+          }
+          if(id==="palace"&&label.includes("risikabelt")) playCinematic("SLOTTETS ALARM","Sikkerheten reagerer. Saken går videre til politiet og en mulig rettssak.");
+          if(id==="court"&&label.includes("forsvarer")) playCinematic("RETTSSAK","Bevis og vitner blir vurderte. Christoffer står fram i sin opprinnelige rolle.");
+          if(id==="police"&&label.includes("patrulje")) playCinematic("OSLO PATROLJE","Christoffer hjelper sivile i kaoset og rapporterer til politiet.");
+          if(id==="police"&&label.includes("organisasjon")) playCinematic("ULOVLIG NETTVERK","Etterforskningen åpner en ny konflikt uten detaljerte lovbruddsinstruksjoner.");
+          if(id==="palace"&&label.includes("risikabelt")){
+            life.criminalRecord=(life.criminalRecord||[]);life.criminalRecord.push("Risikabelt inngrep mot fiktivt slott");
+            life.inspectionRisk=Math.min(100,(life.inspectionRisk||0)+35);
+            life.prisonDays=life.prisonDays||14;life.prisonReason="Sak mot fiktiv kongefamilie";
+          }
+          if(id==="palace"&&label.includes("fiktive kongefamilien")){
+            life.social=Math.min(100,life.social+8);
+          }
           if(id==="hospital"){
             if(label.includes("lett")){life.health=Math.max(20,life.health-12);life.injury="Lettere skade";life.care="Sykehusobservasjon";}
             if(label.includes("alvorlig")){life.health=Math.max(20,life.health-32);life.injury="Alvorlig skade";life.care="Kirurgisk behandling";}
@@ -430,6 +477,13 @@
       };
       const [h,p]=copy[life.role]||["G4L OSLO","Hver handling har en konsekvens."];
       title.textContent=h;text.textContent=p;cut.classList.remove("hidden");
+    }
+    function playCinematic(title,text){
+      const cut=document.querySelector("#cutscene");
+      document.querySelector("#cutscene-title").textContent=title;
+      document.querySelector("#cutscene-text").textContent=text;
+      cut.classList.remove("hidden");
+      game.classList.add("hidden");
     }
     function enterGame(){
       document.querySelector("#cutscene").classList.add("hidden");
