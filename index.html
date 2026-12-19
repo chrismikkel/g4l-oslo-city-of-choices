@@ -1,0 +1,1092 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><text y=%2214%22 font-size=%2216%22>G</text></svg>">
+  <title>G4L — Oslo: Byen med valg</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background: #080d17;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #fff;
+    }
+    button { font: inherit; }
+    .game {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0b1320;
+    }
+    .app { position: relative; width: 100vw; height: 100dvh; overflow: hidden; }
+    .title-screen {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #101725;
+    }
+    .title-canvas {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100vw, 177.8dvh);
+      height: max(100dvh, 56.25vw);
+      aspect-ratio: 16 / 9;
+      transform: translate(-50%, -50%);
+    }
+    .title-image {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: saturate(.82) contrast(.94) brightness(.96);
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .title-video {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: saturate(.82) contrast(.98) brightness(.88);
+    }
+    .title-canvas::after {
+      position: absolute;
+      inset: 0;
+      content: "";
+      pointer-events: none;
+      background: linear-gradient(110deg, rgba(7, 12, 22, .18), transparent 55%, rgba(7, 12, 22, .12));
+    }
+    .share-qr {
+      position: absolute;
+      z-index: 2;
+      right: 1.7%;
+      bottom: 1.8%;
+      width: 112px;
+      height: auto;
+      border: 4px solid rgba(244, 247, 250, .92);
+      border-radius: 8px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, .45);
+    }
+    .title-hotspot {
+      position: absolute;
+      z-index: 1;
+      border: 0;
+      border-radius: 12px;
+      background: transparent;
+      cursor: pointer;
+    }
+    .title-hotspot:focus-visible { outline: 3px solid rgba(255, 219, 105, .95); outline-offset: 2px; }
+    .new-game-hotspot { left: 2%; top: 69.8%; width: 14.2%; height: 5.4%; }
+    .continue-hotspot { left: 2%; top: 75.3%; width: 14.2%; height: 5.4%; }
+    .character-hotspot { left: 2%; top: 80.8%; width: 14.2%; height: 5.4%; }
+    .settings-hotspot { left: 2%; top: 86.3%; width: 14.2%; height: 5.4%; }
+    .exit-hotspot { left: 2%; top: 91.7%; width: 14.2%; height: 5%; }
+    .profile-hotspot { right: 2%; top: 1.5%; width: 20%; height: 14%; }
+    .map-canvas {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100vw, 143.85dvh);
+      height: max(100dvh, 69.51vw);
+      aspect-ratio: 1473 / 1024;
+      transform: translate(-50%, -50%);
+    }
+    .game-image {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      filter: saturate(.9) contrast(.96);
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .hotspot {
+      position: absolute;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      cursor: pointer;
+    }
+    .hotspot:focus-visible { outline: 3px solid rgba(255, 219, 105, .95); }
+    .map-hotspot { left: 18%; top: 0; width: 9%; height: 5.2%; }
+    .quest-menu-hotspot { left: 36%; top: 0; width: 9.5%; height: 5.2%; }
+    .quest-hotspot { left: 16.4%; bottom: 6.4%; width: 52.8%; height: 10.5%; }
+    .hub-hotspot { left: 40%; top: 55.2%; width: 21%; height: 7%; }
+    .square-hotspot { left: 36.5%; top: 23.8%; width: 16.5%; height: 5%; }
+    .station-hotspot { left: 58.5%; top: 17.5%; width: 14.5%; height: 5%; }
+    .enter-hotspot { left: 79%; top: 67.5%; width: 13%; height: 5%; }
+    .home-hotspot { left: 0; top: 0; width: 17%; height: 5.2%; }
+    .life-status {
+      position: absolute;
+      z-index: 3;
+      right: 12px;
+      bottom: 12px;
+      min-width: 220px;
+      padding: 9px 12px;
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 10px;
+      background: rgba(7,12,22,.88);
+      color: #dfe7ee;
+      font-size: 12px;
+      line-height: 1.45;
+      pointer-events: none;
+    }
+    .life-status strong { color: #bfe2ca; }
+    .prison-mode {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      display: grid;
+      place-content: center;
+      background: linear-gradient(rgba(5, 10, 16, .78), rgba(5, 10, 16, .92));
+      text-align: center;
+    }
+    .prison-mode[hidden] { display: none; }
+    .prison-mode button { margin: 6px; padding: 11px 14px; }
+    .care-mode {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      display: grid;
+      place-content: center;
+      background: linear-gradient(rgba(8, 18, 24, .82), rgba(5, 10, 16, .94));
+      text-align: center;
+    }
+    .care-mode[hidden] { display: none; }
+    .care-mode button { margin: 6px; padding: 11px 14px; }
+    .dialog-close, .choice, .location-link {
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 10px;
+      background: rgba(8, 14, 27, .92);
+      color: #fff;
+      cursor: pointer;
+    }
+    button:hover { border-color: rgba(255, 219, 105, .8); }
+    button:focus-visible { outline: 3px solid rgba(255, 219, 105, .95); outline-offset: 2px; }
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: 16%;
+      transform: translate(-50%, 18px);
+      max-width: min(520px, calc(100vw - 32px));
+      padding: 11px 16px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 10px;
+      background: rgba(8, 14, 27, .96);
+      box-shadow: 0 10px 36px rgba(0, 0, 0, .45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .18s ease, transform .18s ease;
+      text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    dialog {
+      z-index: 5;
+      width: min(620px, calc(100vw - 28px));
+      max-height: min(82dvh, 760px);
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, .2);
+      border-radius: 16px;
+      background: #101a2b;
+      color: #fff;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, .65);
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, .68); }
+    .dialog-content { padding: 22px; overflow-y: auto; max-height: min(82dvh, 760px); }
+    .dialog-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+    .dialog-heading h1 { margin: 0; font-size: 1.35rem; }
+    .dialog-heading p { margin: 7px 0 18px; color: #c4cede; line-height: 1.5; }
+    .dialog-close { padding: 7px 11px; }
+    .location-list, .choices { display: grid; gap: 9px; }
+    .location-link, .choice { width: 100%; padding: 12px 14px; text-align: left; }
+    .location-link span { display: block; color: #c4cede; font-size: .9rem; margin-top: 3px; }
+    .location-link strong { color: #ffdb69; }
+    .choice:disabled { opacity: .65; cursor: default; }
+    .notice { margin: 15px 0 0; color: #aebbd0; font-size: .88rem; line-height: 1.5; }
+    @media (max-width: 760px), (orientation: portrait) {
+      .title-canvas {
+        width: 100vw;
+        height: 100dvh;
+        aspect-ratio: auto;
+      }
+      .title-video, .title-image {
+        object-position: 62% center;
+      }
+      .share-qr { display: none; }
+      .new-game-hotspot { left: 4%; top: 69%; width: 92%; height: 6%; }
+      .continue-hotspot { left: 4%; top: 76%; width: 92%; height: 6%; }
+      .character-hotspot { left: 4%; top: 83%; width: 92%; height: 6%; }
+      .settings-hotspot { left: 4%; top: 90%; width: 92%; height: 5%; }
+      .exit-hotspot { display: none; }
+      .profile-hotspot { right: 3%; top: 2%; width: 42%; height: 12%; }
+      .map-canvas {
+        width: 100vw;
+        height: 100dvh;
+        aspect-ratio: auto;
+      }
+      .game-image { object-position: 58% center; }
+      .life-status {
+        left: 8px;
+        right: 8px;
+        bottom: 8px;
+        min-width: 0;
+        max-width: 240px;
+        font-size: 11px;
+      }
+      dialog {
+        width: calc(100vw - 16px);
+        max-height: 78dvh;
+        margin: auto 8px 8px;
+        border-radius: 14px 14px 8px 8px;
+      }
+      .dialog-content { max-height: 78dvh; padding: 16px; }
+      .dialog-heading h1 { font-size: 1.12rem; }
+      .location-link, .choice { min-height: 48px; }
+      .prison-mode, .care-mode { padding: 18px; }
+      .prison-mode button, .care-mode button { width: 100%; min-height: 48px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" aria-label="G4L: City of Choices">
+    <section class="title-screen" id="title-screen" aria-label="Forside">
+      <div class="title-canvas">
+        <video class="title-video" id="intro-video" src="assets/g4l-intro-53.mp4" autoplay muted loop playsinline poster="assets/title-screen.png"></video>
+        <img class="share-qr" src="assets/g4l-qr.png" alt="QR-kode for å åpne G4L på mobil">
+        <button class="title-hotspot new-game-hotspot" data-action="new-game" aria-label="Start nytt spill"></button>
+        <button class="title-hotspot continue-hotspot" data-action="continue" aria-label="Fortsett lagret spill"></button>
+        <button class="title-hotspot character-hotspot" data-action="character" aria-label="Åpne karaktervalg"></button>
+        <button class="title-hotspot settings-hotspot" data-action="settings" aria-label="Åpne innstillinger"></button>
+        <button class="title-hotspot exit-hotspot" data-action="exit" aria-label="Avslutt spillet"></button>
+        <button class="title-hotspot profile-hotspot" data-action="character" aria-label="Vis spillerprofil"></button>
+      </div>
+    </section>
+    <section class="game" id="game-screen" aria-label="G4L Oslo: Byen med valg" hidden>
+      <div class="map-canvas">
+        <img class="game-image" src="assets/game-view.png" alt="Oslo sentrum ved Grønland om kvelden">
+        <button class="hotspot map-hotspot" data-action="buildings" aria-label="Åpne Kart-menyen og byggingslisten"></button>
+        <button class="hotspot quest-menu-hotspot" data-action="quest" aria-label="Åpne Oppdrag-menyen"></button>
+        <button class="hotspot square-hotspot" data-action="location" data-location="square" aria-label="Åpne Grønland torg"></button>
+        <button class="hotspot station-hotspot" data-action="location" data-location="tstation" aria-label="Åpne Grønland T-banestasjon"></button>
+        <button class="hotspot hub-hotspot" data-action="location" data-location="hub" aria-label="Åpne Grønland Business Hub 2"></button>
+        <button class="hotspot enter-hotspot" data-action="buildings" aria-label="Gå inn eller velg et bygg"></button>
+        <button class="hotspot quest-hotspot" data-action="quest" aria-label="Åpne aktivt oppdrag"></button>
+        <button class="hotspot home-hotspot" data-action="home" aria-label="Tilbake til forsiden"></button>
+      </div>
+      <div class="life-status" id="life-status" aria-live="polite"></div>
+      <div class="prison-mode" id="prison-mode" hidden>
+        <h1>Oslo fengsel</h1>
+        <p id="prison-status"></p>
+        <button type="button" class="choice" data-action="prison-day">Fullfør dagen</button>
+        <button type="button" class="choice" data-action="prison-work">Delta i fengselsarbeid</button>
+        <button type="button" class="choice" data-action="prison-lawyer">Snakk med forsvarer</button>
+      </div>
+      <div class="care-mode" id="care-mode" hidden>
+        <h1 id="care-title">Oslo sykehus</h1>
+        <p id="care-status"></p>
+        <button type="button" class="choice" data-action="care-treat">Motta behandling</button>
+        <button type="button" class="choice" data-action="care-rehab">Gå til rehabilitering</button>
+      </div>
+    </section>
+    <div class="toast" role="status" aria-live="polite"></div>
+    <dialog aria-labelledby="dialog-title">
+      <div class="dialog-content">
+        <div class="dialog-heading">
+          <div>
+            <h1 id="dialog-title"></h1>
+            <p id="dialog-description"></p>
+          </div>
+          <button class="dialog-close" type="button" aria-label="Lukk">Lukk</button>
+        </div>
+        <div class="dialog-body"></div>
+        <p class="notice">Offentlige områder kan utforskes. Andre steder krever invitasjon eller avtale. Kongefamilien på slottet er fiktiv.</p>
+      </div>
+    </dialog>
+  </main>
+  <script>
+    const locations = {
+      hub: {
+        name: "Grønland Business Hub 2",
+        description: "Et lokalt knutepunkt med småbedrifter, kurs og jobbmuligheter.",
+        choices: [
+          ["Spør om ledige jobber", "Du får tips om en prøvevakt på Grønland torg.", "Finn jobb på Grønland torg"],
+          ["Meld deg på et gratis kurs", "Du møter folk fra nabolaget og lærer en ny ferdighet.", "Fullfør et kurs på Grønland"],
+          ["Hjelp en lokal bedrift", "Du hjelper til med et arrangement og bygger tillit.", "Hjelp en bedrift på Grønland"]
+        ]
+      },
+      square: {
+        name: "Grønland torg",
+        description: "Et livlig torg med markedsboder, små scener og folk fra hele byen.",
+        choices: [
+          ["Snakk med en arbeidsgiver", "Du får høre om en ledig jobb på torget.", "Følg opp jobbmuligheten på Grønland torg"],
+          ["Hjelp en markedsbod", "Du hjelper til med å sette opp boden før markedet åpner.", "Hjelp til på markedet"],
+          ["Se etter dagens oppslag", "Et oppslag inviterer deg til et gratis lokalt arrangement.", "Delta på torgets arrangement"]
+        ]
+      },
+      tstation: {
+        name: "Grønland T-banestasjon",
+        description: "En travel stasjon med reisende, informasjon og enkel vei rundt i byen.",
+        choices: [
+          ["Sjekk reiseinformasjonen", "Du finner raskeste vei til neste oppdrag.", "Reis til neste oppdrag"],
+          ["Hjelp en besøkende", "Du viser en besøkende hvilken utgang som går til torget.", "Møt en kontakt på torget"],
+          ["Se på bykartet", "Du oppdager nye steder du kan besøke.", "Velg et nytt sted i Oslo"]
+        ]
+      },
+      palace: {
+        name: "Slottet — den fiktive kongefamilien",
+        description: "Et eventyrslott i spillets Oslo. Familien og alle hendelser her er oppdiktet.",
+        choices: [
+          ["Besøk den åpne slottsparken", "Du utforsker parken og finner en ledetråd til byens kulturfestival.", "Finn festivalens ledetråd"],
+          ["Bestill en omvisning", "En guide viser deg slottets offentlige saler og forteller om historien.", "Bli med på slottsomvisning"],
+          ["Tilby hjelp til veldedighetsdagen", "Du blir invitert til å hjelpe med å sette opp en innsamlingsdag.", "Hjelp til på veldedighetsdagen"],
+          ["Be om et møte", "Du sender en høflig forespørsel og venter på svar.", "Vent på svar fra slottet"]
+        ]
+      },
+      station: {
+        name: "Oslo S",
+        description: "Et travelt offentlig knutepunkt der folk møtes og reiser videre.",
+        choices: [
+          ["Hjelp en reisende med veien", "Du viser en besøkende til riktig plattform.", "Hjelp en reisende på Oslo S"],
+          ["Se etter oppslag om arbeid", "Du finner informasjon om en ledig deltidsjobb.", "Søk på en deltidsjobb"],
+          ["Utforsk stasjonshallen", "Du oppdager en liten utstilling om Oslos historie.", "Se byutstillingen"]
+        ]
+      },
+      library: {
+        name: "Deichman Bjørvika",
+        description: "Et åpent bibliotek med lesesaler, arrangementer og verksteder.",
+        choices: [
+          ["Lån en bok", "Du finner en bok med et nyttig tips til oppdraget ditt.", "Les tipset fra biblioteket"],
+          ["Meld deg på et verksted", "Du lærer en kreativ ferdighet sammen med andre.", "Delta på bibliotekverksted"],
+          ["Spør bibliotekaren om hjelp", "Bibliotekaren peker deg mot et lokalt jobbtilbud.", "Følg opp jobbtipset"]
+        ]
+      },
+      museum: {
+        name: "Oslo bymuseum",
+        description: "Et museum om mennesker, steder og historier fra Oslo.",
+        choices: [
+          ["Gå på offentlig utstilling", "Du lærer mer om byen og finner en historisk ledetråd.", "Finn byens historiske ledetråd"],
+          ["Hjelp med et familiearrangement", "Museet trenger frivillige til en åpen aktivitetsdag.", "Hjelp museet"],
+          ["Spør om en guidet tur", "Du får plass på neste guidede tur.", "Bli med på museumstur"]
+        ]
+      },
+      cafe: {
+        name: "ELVA-kafeen",
+        description: "En nabolagskafe med åpne arrangementer og lokale nyheter.",
+        choices: [
+          ["Spør om en prøvevakt", "Kafeen tilbyr deg en prøvevakt.", "Prøvejobb på kafeen"],
+          ["Delta på åpen mikrofon", "Du møter naboer og får høre om et nytt oppdrag.", "Følg opp tipset fra kafeen"],
+          ["Hjelp med å rydde etter arrangementet", "Du bidrar og blir kjent med arrangørene.", "Hjelp kafeen"]
+        ]
+      },
+      brugata: {
+        name: "Brugata",
+        description: "En sentral gate med butikker, kafeer og små lokale oppdrag.",
+        choices: [
+          ["Besøk en åpen butikk", "Du finner et lokalt tilbud og blir kjent med området.", "Utforsk Brugata"],
+          ["Spør om arbeid", "En butikk ber deg komme innom for en prat.", "Følg opp jobbmuligheten i Brugata"],
+          ["Hjelp en nabo", "Du hjelper en nabo med å finne fram til torget.", "Møt naboen på Grønland torg"]
+        ]
+      },
+      spektrum: {
+        name: "Oslo Spektrum",
+        description: "En stor arena med konserter, arrangementer og frivillige oppdrag.",
+        choices: [
+          ["Se etter arrangementer", "Du finner et kommende arrangement i byen.", "Planlegg et arena-besøk"],
+          ["Meld deg som frivillig", "Arrangøren ber deg møte opp til en introduksjon.", "Møt frivilligkoordinatoren"],
+          ["Spør om jobbmuligheter", "Du får informasjon om ledige vakter ved neste arrangement.", "Søk på en arrangementsjobb"]
+        ]
+      },
+      gripenskaeret: {
+        name: "Gripenskjæret",
+        description: "Et privat bygg i spillverdenen. Du kan be om adgang eller møte noen på et offentlig sted.",
+        choices: [
+          ["Be om tillatelse til et besøk", "Du sender en forespørsel og venter på svar.", "Vent på svar om besøk"],
+          ["Avtal et møte på kafeen", "Du foreslår et offentlig møtested.", "Møt kontakten på kafeen"],
+          ["Gå videre til et offentlig sted", "Du velger å utforske et sted som er åpent for alle.", "Velg et offentlig sted"]
+        ]
+      },
+      barnevern: {
+        name: "Barnevernets trygghetssenter",
+        description: "Hjelpeapparatet for barn under 18 år. Voksentema og rusmiljø er sperret.",
+        choices: [
+          ["Be om tryggt opphold", "Et senteropphold er lagt til og voksenkontakt holdes utenfor rommet.", "Trygg omsorg er avtalt"],
+          ["Snakk med en rådgiver", "Du får en voksen du kan stole på og en plan for skolen.", "Plan for trygg skolestart"],
+          ["Finn trygg mestring", "Du velger lek, skolearbeid og kontakt med jevnaldrende.", "Bygg et trygt nettverk"],
+          ["Godta kontroll av omgivelsene", "Barnevernets kontroll vurderer bolig, trygghet og barnas behov.", "Kontrollbesøk er planlagt"],
+          ["Bedre omsorgsplanen", "Du lager en dokumentert plan for skole, helse og trygg voksenkontakt.", "Omsorgsplan er forbedret"]
+        ]
+      },
+      voksenrom: {
+        name: "Voksenrom — 18 år og eldre",
+        description: "Adgangsbeskyttet rom for voksne. Det vises ingen sex eller rusmiljø foran barn.",
+        choices: [
+          ["Gå på helserådgivning", "Du får preventive råd og et oppfølgingsmål.", "Planlegg forebyggende helse"],
+          ["Søk veiledning om rus", "Du får informasjon om hjelp, behandling og trygge alternativer.", "Be om profesjonell hjelp"],
+          ["Velg møte med venner", "Du bygger fellesskap og reduserer risikoen for ensomhet.", "Nettverk og fellesskap"],
+          ["Prioriter voksenliv fremfor omsorg", "Barnevern varsles. Omsorgsansvaret vurderes, og helsen og relasjonene svekkes.", "Barnevern har blitt involvert"],
+          ["Velg rus fremfor omsorg", "Barnevern varsles. Profesjonell hjelp blir nødvendig, og helsen kan svekkes.", "Rusbehandling og barnevern"]
+        ]
+      },
+      politi: {
+        name: "Oslo politidistrikt",
+        description: "Lovlig tjeneste med meldinger, sivile hendelser og etterlysning av andre personer.",
+        choices: [
+          ["Ta vakten og beskytt sivile", "Du løser en hendelse og bygger tillit i nabolaget.", "Polititjeneste fullført"],
+          ["Undersøk en sammenstøt-sak", "Etvitner og bevis blir registrert før saken går videre til rettskraftig vurdering.", "Saken er overført til Oslo tingrett"],
+          ["Søk kontakt med sivile tipsere", "Et anonymt tips kan hjelpe med en større etterforskning.", "Tipset blir vurdert"]
+        ]
+      },
+      tingrett: {
+        name: "Oslo tingrett",
+        description: "Rettssak, forsvarer, bevis, dom og anke blir behandlet i åpne prosesser.",
+        choices: [
+          ["Bli representert av en forsvarer", "Faktiske bevis og saksforløp gjennomgås før dom.", "Rettssaken er forberedt"],
+          ["Gi samtykke til en foreleggsavtale", "Du godtar eller avviser en lovlig avtale.", "Forhandling er avsluttet"],
+          ["Følg en rettsak om en annen", "Du ser hvordan domstolen vurderer sivile og politiske oppdrag.", "Rettssak observert"]
+        ]
+      },
+      fengsel: {
+        name: "Oslo fengsel",
+        description: "Strengt adskilt spillfelt: som dømt lever du i fengsel i hele soningsperioden.",
+        choices: [
+          ["Oppdagelse av et innbrudd", "Saken går til tingrett; dom kan gi dager i fengsel.", "Rettssak: innbrudd"],
+          ["Søke soningsreduksjon", "Jobbing og oppførsel kan forbedre anken.", "Soning vurderes"],
+          ["Kontakt familie eller en omsorgsplan", "Et besøk eller brev holder relasjoner og omsorg igang.", "Omsorg i soning"]
+        ]
+      },
+      lockpick: {
+        name: "Byens låste offentlige bygg",
+        description: "Lovlig adgang kreves. Ulovlig adgang øker kontroll-, dom- og fengselsrisiko.",
+        choices: [
+          ["Sjekk åpningstider", "Du finner lovlig åpningstid og mottar et besøk på avtalt tid.", "Lovlig adgang planlagt"],
+          ["Ring byggets ansvarlige", "Du får tillatelse eller blir avvist uten konsekvenser.", "Kontakt registrert"],
+          ["Få tilbake mistet eiendel", "Henvend deg til eier eller tapssentral i stedet for å ta noe.", "Mistet eiendel søkt inn"],
+          ["Prøv lås med låspåvirkning", "Risikabelt og ulovlig: politiet kan gi etterforskning og dom.", "Ingen sikring er uendret"]
+        ]
+      },
+      underworld: {
+        name: "Ulovlige nettverk i Oslo",
+        description: "Fiktive organisasjoner med høyrisikovalg; politiet, rettssystemet og fengsel kan reagere.",
+        choices: [
+          ["Avslå kriminelt oppdrag", "Du holder deg utenfor nettverket og mister en mulig mulighet.", "Faren er avslått"],
+          ["Lever eiendeler trygt tilbake", "Du samarbeider med politiet og kan få oppgavebeskyttelse.", "Lovlig oppgjør startet"],
+          ["Gå på håndhevet møte", "Organisasjonen gjør en oppgave andre steder, ikke mot sivile. Politiet kan følge med.", "Overvåket møte er registrert"]
+        ]
+      },
+      gate: {
+        name: "Gatekaos og sivile hendelser",
+        description: "Sivile løper, lager bråk eller trenger hjelp. Hendelser kan påvirke politi og trafikk.",
+        choices: [
+          ["Ring nødetatene", "Du gir sikker informasjon og holder avstand.", "Nødetatene er varslet"],
+          ["Hjelp en skadet person", "Du yter førstehjelp til profesjonell nødhjelp ankommer.", "Personen får hjelp"],
+          ["Hold området trygt", "Du leder andre bort fra faren og rapporterer til politiet.", "Området er avsperret"]
+        ]
+      },
+      helsesenter: {
+        name: "Oslo helsesenter",
+        description: "Trygg voksenhelse med testing, samtale, forebygging og behandling.",
+        choices: [
+          ["Få testet seksuelt overførbare sykdommer", "Resultatene kan kreve behandling og varsling til partnere.", "Helseundersøkelse fullført"],
+          ["Snakk med helserådgiver om forhold", "Du får verktøy for samtykke, grenser og trygg kommunikasjon.", "Forholdsplan opprettet"],
+          ["Planlegg forebygging", "Beskyttende tiltak og kontroller blir en del av den faste planen.", "Forebygging satt opp"]
+        ]
+      },
+      sykehus: {
+        name: "Oslo universitetssykehus",
+        description: "Akutt-, intensivs-, kirurgi- og omsorgsmodus for lettere og alvorlige skader.",
+        choices: [
+          ["Behandle lett skade", "Du får sårbehandling, smertelindring og kontroll etter noen dager.", "Lettere skade behandlet"],
+          ["Behandle alvorlig skade", "Operasjon eller overvåking er nødvendig. Restitusjon kan vare lenge.", "Alvorlig skade behandles"],
+          ["Akutt kritisk behandling", "Ulikt utfall kan gi koma eller død. Nærmeste pårørende varsles.", "Akutt kritisk tilstand"]
+        ]
+      },
+      rehab: {
+        name: "Oslo rehabiliteringssenter",
+        description: "Fysisk, psykisk og eldre-relatert rehabilitering etter skade eller sykdom.",
+        choices: [
+          ["Kort rehabilitering", "Trening og oppfølging forbedrer helse og bevegelighet.", "Kort rehabilitering fullført"],
+          ["Langvarig rehabilitering", "Du får målrettet trening, voksne omsorgsplaner og kontroll.", "Lang rehabilitering pågår"],
+          ["Palliativ omsorg", "Ved svært nedgang blir komfort, familiekontakt og verdig liv i sentrum.", "Palliativ omsorg valgt"]
+        ]
+      }
+    };
+
+    const dialog = document.querySelector("dialog");
+    const dialogTitle = document.querySelector("#dialog-title");
+    const dialogDescription = document.querySelector("#dialog-description");
+    const dialogBody = document.querySelector(".dialog-body");
+    const toast = document.querySelector(".toast");
+    const titleScreen = document.querySelector("#title-screen");
+    const gameScreen = document.querySelector("#game-screen");
+    const saveKey = "g4l-oslo-save";
+    const lifeKey = "g4l-oslo-life";
+    let activeQuest = localStorage.getItem(saveKey) || "En ny start";
+    let life;
+    try {
+      life = JSON.parse(localStorage.getItem(lifeKey)) || {
+        age: 16,
+        health: 100,
+        diseases: [],
+        socialScore: 60,
+        children: 0,
+        childProtection: false,
+        custody: "Ikke vurdert",
+        inspectionRisk: 0,
+        prisonDays: 0,
+        prisonReason: "",
+        criminalRecord: [],
+        relationships: [],
+        infections: [],
+        pregnancies: 0,
+        care: "Ingen",
+        injury: "Ingen",
+        coma: false,
+        deceased: false
+      };
+    } catch {
+      life = { age: 16, health: 100, diseases: [], socialScore: 60, children: 0, childProtection: false, custody: "Ikke vurdert", inspectionRisk: 0, prisonDays: 0, prisonReason: "", criminalRecord: [], relationships: [], infections: [], pregnancies: 0, care: "Ingen", injury: "Ingen", coma: false, deceased: false };
+    }
+    life.children = life.children ?? 0;
+    life.childProtection = life.childProtection ?? false;
+    life.custody = life.custody ?? "Ikke vurdert";
+    life.inspectionRisk = life.inspectionRisk ?? 0;
+    life.prisonDays = life.prisonDays ?? 0;
+    life.prisonReason = life.prisonReason ?? "";
+    life.criminalRecord = life.criminalRecord ?? [];
+    life.relationships = life.relationships ?? [];
+    life.infections = life.infections ?? [];
+    life.pregnancies = life.pregnancies ?? 0;
+    life.care = life.care ?? "Ingen";
+    life.injury = life.injury ?? "Ingen";
+    life.coma = life.coma ?? false;
+    life.deceased = life.deceased ?? false;
+    let timer;
+
+    function saveLife() {
+      localStorage.setItem(lifeKey, JSON.stringify(life));
+      updateLifeStatus();
+    }
+
+    function updateLifeStatus() {
+      const status = document.querySelector("#life-status");
+      if (!status) return;
+      const diseases = life.diseases.length ? life.diseases.join(", ") : "Ingen registrerte sykdommer";
+      const childStatus = life.children
+        ? `Barn: ${life.children} · Omsorg: ${life.custody}`
+        : "Ingen barn i omsorg";
+      const prisonStatus = life.prisonDays > 0
+        ? `<br>Dom: ${life.prisonDays} dager igjen`
+        : "";
+      const careStatus = life.coma
+        ? "<br>Kritisk: i koma"
+        : life.deceased
+          ? "<br>Avdød"
+          : life.care !== "Ingen"
+            ? `<br>Omsorg: ${life.care}`
+            : "";
+      status.innerHTML = `<strong>${life.age} år</strong><br>Helse: ${life.health}%<br>${diseases}<br>Fellesskap: ${life.socialScore}%<br>${childStatus}${prisonStatus}${careStatus}`;
+    }
+
+    function addDisease(name) {
+      if (life.diseases.includes(name)) return;
+      life.diseases.push(name);
+      life.health = Math.max(20, life.health - 8);
+    }
+
+    function ageOneYear() {
+      if (life.deceased) return;
+      life.age += 1;
+      life.health = Math.max(20, life.health - (life.age >= 60 ? 2 : 1));
+      if (life.prisonDays > 0) {
+        life.prisonDays -= 1;
+        life.health = Math.max(20, life.health - 1);
+        if (life.prisonDays === 0) life.prisonReason = "";
+      }
+      if (life.age >= 50 && life.health < 92) addDisease("Høyt blodtrykk");
+      if (life.age >= 58 && life.socialScore < 45) addDisease("Inaktivitet");
+      if (life.age >= 65) addDisease("Artrose");
+      if (life.age >= 70) addDisease("Nedsatt syn eller hørsel");
+      if (life.age >= 78) addDisease("Minnesvikt");
+      saveLife();
+    }
+
+    function ageFiveYears() {
+      for (let i = 0; i < 5; i++) ageOneYear();
+    }
+
+    function lifeOutcome() {
+      if (life.deceased) return life.socialScore >= 60
+        ? "Karakteren døde omgitt av familie, venner eller omsorg."
+        : "Karakteren døde alene. Historikken viser sykdom, hjelp og siste dager.";
+      if (life.age < 18) return "Barneprofilen er beskyttet; du kan vente på voksenrommets moduler.";
+      if (life.age >= 80) {
+        return life.socialScore >= 60
+          ? "På eldre dager er du omgitt av familie, venner eller faste omsorgskontakter."
+          : "På eldre dager står du mer alene. Regelmessig oppfølging er viktig.";
+      }
+      if (life.diseases.length) return `Du lever videre med: ${life.diseases.join(", ")}.`;
+      return "Du har god helse og flere valg for å opprettholde den.";
+    }
+
+    function updatePrisonMode() {
+      const prisonMode = document.querySelector("#prison-mode");
+      const prisonStatus = document.querySelector("#prison-status");
+      if (!prisonMode || !prisonStatus) return;
+      if (life.prisonDays > 0) {
+        prisonMode.hidden = false;
+        prisonStatus.textContent = `${life.prisonReason || "Soningsdom"} · ${life.prisonDays} dager igjen`;
+      } else {
+        prisonMode.hidden = true;
+      }
+    }
+
+    function servePrisonDay(worked) {
+      if (life.prisonDays <= 0) {
+        updatePrisonMode();
+        return;
+      }
+      life.prisonDays -= worked ? 1 : 1;
+      if (worked) life.health = Math.max(20, life.health - 1);
+      if (life.prisonDays === 0) {
+        life.prisonReason = "";
+        life.socialScore = Math.min(100, life.socialScore + 5);
+        showToast("Soningen er fullført. Du er tilbake i Oslo.");
+      } else {
+        showToast(`${worked ? "Arbeidsdag fullført" : "Dagen i soning er fullført"} · ${life.prisonDays} dager igjen.`);
+      }
+      saveLife();
+      updatePrisonMode();
+    }
+
+    function updateCareMode() {
+      const careMode = document.querySelector("#care-mode");
+      const careTitle = document.querySelector("#care-title");
+      const careStatus = document.querySelector("#care-status");
+      if (!careMode || !careStatus) return;
+      if (life.deceased) {
+        careMode.hidden = false;
+        careTitle.textContent = "Livsavslutning";
+        careStatus.textContent = life.socialScore >= 60
+          ? "Karakteren døde omgitt av familie, venner og omsorg."
+          : "Karakteren døde alene. Rolige sistedager og oppfølging er tilgjengelig i historikken.";
+      } else if (life.coma) {
+        careMode.hidden = false;
+        careTitle.textContent = "Intensiv omsorg";
+        careStatus.textContent = "Karakteren ligger i kunstig koma. Behandlingen blir vurdert dag for dag.";
+      } else if (life.care !== "Ingen") {
+        careMode.hidden = false;
+        careTitle.textContent = "Sykehus og rehabilitering";
+        careStatus.textContent = `${life.care} · Skade: ${life.injury} · Helse: ${life.health}%`;
+      } else {
+        careMode.hidden = true;
+      }
+    }
+
+    function treatCare(rehab) {
+      if (life.deceased) return;
+      if (life.coma) {
+        life.health = Math.max(20, life.health + 2);
+        if (life.health >= 50) {
+          life.coma = false;
+          life.care = "Rehabilitering etter koma";
+        }
+        showToast(life.coma ? "Du ligger fortsatt i koma." : "Du våkner og begynner rehabilitering.");
+      } else {
+        life.health = Math.min(100, life.health + (rehab ? 8 : 5));
+        life.care = rehab ? "Rehabilitering" : "Legemessig behandling";
+        if (life.injury === "Alvorlig skade") life.health = Math.min(100, life.health + 5);
+        if (life.health >= 92) {
+          life.care = "Ingen";
+          life.injury = "Ingen";
+          showToast("Behandlingen er fullført.");
+        } else {
+          showToast(rehab ? "Rehabiliteringen fortsetter." : "Behandlingen fortsetter.");
+        }
+      }
+      saveLife();
+      updateCareMode();
+    }
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(timer);
+      timer = setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    function showDialog(title, description, content) {
+      dialogTitle.textContent = title;
+      dialogDescription.textContent = description;
+      dialogBody.replaceChildren(content);
+      if (!dialog.open) dialog.showModal();
+    }
+
+    function openLocation(id) {
+      const location = locations[id];
+      if (!location) return;
+      if (id === "voksenrom" && life.age < 18) {
+        const notice = document.createElement("p");
+        notice.textContent = "Du må være 18 år i spillet for å gå inn. Barn vises aldri voksenrelatert innhold.";
+        showDialog("Voksenrom låst", "Dette området er for voksne.", notice);
+        return;
+      }
+      const choices = document.createElement("div");
+      choices.className = "choices";
+      for (const [label, result, nextQuest] of location.choices) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "choice";
+        button.textContent = label;
+        button.addEventListener("click", () => {
+          if (id === "lockpick" && label.includes("låspåvirkning")) {
+            life.criminalRecord.push("Mistanke om ulovlig inngrep");
+            life.inspectionRisk = Math.min(100, life.inspectionRisk + 25);
+            life.prisonDays = 14;
+            life.prisonReason = "Dom for ulovlig inngrep";
+            saveLife();
+            updatePrisonMode();
+          }
+          if (id === "sykehus") {
+            if (label.includes("lett")) {
+              life.injury = "Lettere skade";
+              life.care = "Sykehusobservasjon";
+              life.health = Math.max(20, life.health - 12);
+            } else if (label.includes("alvorlig")) {
+              life.injury = "Alvorlig skade";
+              life.care = "Kirurgisk behandling";
+              life.health = Math.max(20, life.health - 32);
+            } else if (label.includes("kritisk")) {
+              life.injury = "Kritisk skade";
+              life.health = Math.max(5, life.health - 55);
+              life.care = "Intensiv behandling";
+              life.coma = life.health < 45;
+              if (life.health <= 20) life.deceased = true;
+            }
+            saveLife();
+            updateCareMode();
+          }
+          if (id === "rehab") {
+            life.care = label.includes("Palliativ") ? "Palliativ omsorg" : "Rehabilitering";
+            life.health = label.includes("Kort")
+              ? Math.min(100, life.health + 12)
+              : Math.max(20, life.health - 2);
+            saveLife();
+            updateCareMode();
+          }
+          if (id === "tingrett" && label.includes("samtykke")) {
+            life.prisonDays = life.prisonDays > 0 ? life.prisonDays : 30;
+            life.prisonReason = "Dom for inngrep i privat eiendom";
+            if (!life.criminalRecord.includes(life.prisonReason)) life.criminalRecord.push(life.prisonReason);
+            saveLife();
+            updatePrisonMode();
+          }
+          if (id === "fengsel" && label.includes("Oppdagelse")) {
+            life.prisonDays = 7;
+            life.prisonReason = "Venter på rettskraftig dom";
+            life.criminalRecord.push("Sak under etterforskning");
+            saveLife();
+            updatePrisonMode();
+          }
+          if (id === "underworld" && label.includes("møte")) {
+            life.criminalRecord.push("Kontakt med overvåket nettverk");
+            life.socialScore = Math.max(0, life.socialScore - 10);
+            life.inspectionRisk = Math.min(100, life.inspectionRisk + 20);
+            saveLife();
+          }
+          if (id === "helsesenter" && label.includes("testet")) {
+            life.infections = [];
+            life.health = Math.min(100, life.health + 8);
+            saveLife();
+          }
+          if (id === "voksenrom" && (
+            label.includes("Prioriter voksenliv") ||
+            label.includes("rus fremfor omsorg")
+          )) {
+            life.childProtection = true;
+            life.custody = "Under vurdering";
+            life.inspectionRisk = Math.min(100, life.inspectionRisk + 35);
+            life.health = Math.max(20, life.health - 12);
+            life.socialScore = Math.max(0, life.socialScore - 18);
+            saveLife();
+          }
+          if (id === "barnevern") {
+            life.health = Math.min(100, life.health + 5);
+            life.socialScore = Math.min(100, life.socialScore + 15);
+            if (label.includes("Godta kontroll")) {
+              life.childProtection = true;
+              life.custody = "Kontroll underveis";
+              life.inspectionRisk = Math.max(0, life.inspectionRisk - 10);
+            }
+            if (label.includes("Bedre omsorgsplanen")) {
+              life.childProtection = false;
+              life.custody = "Omsorg godkjent";
+              life.inspectionRisk = 0;
+            }
+            saveLife();
+          }
+          if (id === "voksenrom") {
+            life.health = Math.min(100, life.health + 4);
+            life.socialScore = Math.min(100, life.socialScore + 12);
+            saveLife();
+          }
+          activeQuest = nextQuest;
+          localStorage.setItem(saveKey, activeQuest);
+          dialog.close();
+          showToast(`${result} Neste mål: ${nextQuest}.`);
+        });
+        choices.append(button);
+      }
+      showDialog(location.name, location.description, choices);
+    }
+
+    function openBuildings() {
+      const list = document.createElement("div");
+      list.className = "location-list";
+      for (const [id, location] of Object.entries(locations)) {
+        if (id === "voksenrom" && life.age < 18) continue;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "location-link";
+        const name = document.createElement("strong");
+        name.textContent = location.name;
+        const description = document.createElement("span");
+        description.textContent = location.description;
+        button.append(name, description);
+        button.addEventListener("click", () => openLocation(id));
+        list.append(button);
+      }
+      showDialog("Steder i Oslo", "Velg et sted for å se tilgjengelige oppdrag og aktiviteter.", list);
+    }
+
+    function openQuest() {
+      const choices = document.createElement("div");
+      choices.className = "choices";
+      const continueButton = document.createElement("button");
+      continueButton.type = "button";
+      continueButton.className = "choice";
+      continueButton.textContent = "Se jobbmulighetene på Grønland";
+      continueButton.addEventListener("click", () => openLocation("hub"));
+      choices.append(continueButton);
+      showDialog(`Aktivt oppdrag: ${activeQuest}`, "Finn jobb i Oslo og snakk med en arbeidsgiver, for eksempel på Grønland torg.", choices);
+    }
+
+    function startNewGame() {
+      activeQuest = "En ny start";
+      localStorage.setItem(saveKey, activeQuest);
+      titleScreen.hidden = true;
+      gameScreen.hidden = false;
+      updateLifeStatus();
+      updatePrisonMode();
+      updateCareMode();
+    }
+
+    function continueGame() {
+      if (!localStorage.getItem(saveKey)) {
+        showToast("Fant ingen lagret fremdrift. Velg Nytt spill for å begynne.");
+        return;
+      }
+      titleScreen.hidden = true;
+      gameScreen.hidden = false;
+      updateLifeStatus();
+      updatePrisonMode();
+      updateCareMode();
+      showToast(`Du er tilbake i spillet: ${activeQuest}.`);
+    }
+
+    function openCharacter() {
+      const panel = document.createElement("div");
+      panel.className = "choices";
+      const summary = document.createElement("p");
+      const diseases = life.diseases.length ? life.diseases.join(", ") : "Ingen registrerte sykdommer";
+      const childStatus = life.children
+        ? `${life.children} barn i omsorgen · ${life.custody}`
+        : "Ingen barn i omsorgen";
+      const relationshipStatus = life.relationships.length
+        ? `Forhold: ${life.relationships.join(" · ")}`
+        : "Ingen registrert relasjon";
+      const healthStatus = life.infections.length
+        ? `Smitteoppfølging: ${life.infections.join(", ")}`
+        : "Ingen registrert smitte";
+      summary.textContent = `Christopher — ${life.age} år. Helse ${life.health}%. Fellesskap ${life.socialScore}%. ${diseases}. ${childStatus}. ${relationshipStatus}. ${healthStatus}. Kontrollrisiko: ${life.inspectionRisk ?? 0}%. ${lifeOutcome()}`;
+      const family = document.createElement("button");
+      family.type = "button";
+      family.className = "choice";
+      family.textContent = life.age >= 18 ? "Ta over omsorg for to barn" : "Be om trygg barneomsorg";
+      family.addEventListener("click", () => {
+        if (life.age < 18) {
+          life.childProtection = true;
+          life.custody = "Barnevern tilbyr trygg omsorg";
+        } else {
+          life.children = Math.max(life.children, 2);
+          life.custody = "Omsorg godkjent";
+          life.childProtection = false;
+          life.socialScore = Math.min(100, life.socialScore + 12);
+        }
+        saveLife();
+        openCharacter();
+      });
+      const year = document.createElement("button");
+      year.type = "button";
+      year.className = "choice";
+      year.textContent = "Lev ett år";
+      year.addEventListener("click", () => {
+        ageOneYear();
+        openCharacter();
+      });
+      const fiveYears = document.createElement("button");
+      fiveYears.type = "button";
+      fiveYears.className = "choice";
+      fiveYears.textContent = "Lev fem år";
+      fiveYears.addEventListener("click", () => {
+        ageFiveYears();
+        openCharacter();
+      });
+      const relationship = document.createElement("button");
+      relationship.type = "button";
+      relationship.className = "choice";
+      relationship.textContent = "Start eller endre voksenforhold";
+      relationship.addEventListener("click", () => {
+        if (life.age < 18) {
+          showToast("Voksenrelasjoner er låst til karakteren er 18 år.");
+          return;
+        }
+        life.relationships = ["Ett hovedforhold"];
+        life.socialScore = Math.min(100, life.socialScore + 8);
+        saveLife();
+        openCharacter();
+      });
+      const openRelationship = document.createElement("button");
+      openRelationship.type = "button";
+      openRelationship.className = "choice";
+      openRelationship.textContent = "Diskuter åpent eller trekantforhold";
+      openRelationship.addEventListener("click", () => {
+        if (life.age < 18) {
+          showToast("Voksenrelasjoner er låst til karakteren er 18 år.");
+          return;
+        }
+        life.relationships = ["Åpent forhold under diskusjon"];
+        life.socialScore = Math.max(0, life.socialScore - 4);
+        saveLife();
+        openCharacter();
+      });
+      const healthPlan = document.createElement("button");
+      healthPlan.type = "button";
+      healthPlan.className = "choice";
+      healthPlan.textContent = "Test, forebygg og oppdater familieplan";
+      healthPlan.addEventListener("click", () => {
+        if (life.age < 18) {
+          showToast("Voksenhelse er låst til karakteren er 18 år.");
+          return;
+        }
+        life.infections = [];
+        life.health = Math.min(100, life.health + 5);
+        saveLife();
+        openCharacter();
+      });
+      const infectionCheck = document.createElement("button");
+      infectionCheck.type = "button";
+      infectionCheck.className = "choice";
+      infectionCheck.textContent = "Registrer mulig seksuell smitte og få behandling";
+      infectionCheck.addEventListener("click", () => {
+        if (life.age < 18) {
+          showToast("Voksenhelse er låst til karakteren er 18 år.");
+          return;
+        }
+        life.infections = ["Utredning igangsatt"];
+        life.health = Math.max(20, life.health - 3);
+        life.socialScore = Math.max(0, life.socialScore - 2);
+        saveLife();
+        openCharacter();
+      });
+      const pregnancy = document.createElement("button");
+      pregnancy.type = "button";
+      pregnancy.className = "choice";
+      pregnancy.textContent = "Planlegg én graviditet";
+      pregnancy.addEventListener("click", () => {
+        if (life.age < 18) {
+          showToast("Voksen familieliv er låst til karakteren er 18 år.");
+          return;
+        }
+        life.pregnancies = 1;
+        life.children = Math.max(life.children, 1);
+        life.custody = "Omsorg planlagt";
+        life.socialScore = Math.min(100, life.socialScore + 5);
+        saveLife();
+        openCharacter();
+      });
+      const multiplePregnancies = document.createElement("button");
+      multiplePregnancies.type = "button";
+      multiplePregnancies.className = "choice";
+      multiplePregnancies.textContent = "Planlegg flere samtidige graviditeter";
+      multiplePregnancies.addEventListener("click", () => {
+        if (life.age < 18) {
+          showToast("Voksen familieliv er låst til karakteren er 18 år.");
+          return;
+        }
+        life.pregnancies = 3;
+        life.children = Math.max(life.children, 3);
+        life.custody = "Flere omsorgsbehov registrert";
+        life.health = Math.max(20, life.health - 4);
+        life.socialScore = Math.max(0, life.socialScore - 3);
+        saveLife();
+        openCharacter();
+      });
+      panel.append(summary, family, relationship, openRelationship, healthPlan, infectionCheck, pregnancy, multiplePregnancies, year, fiveYears);
+      showDialog("Karakter og livssyklus", "Fremdriften lagres automatisk på denne enheten.", panel);
+    }
+
+    function openSettings() {
+      const settings = document.createElement("p");
+      settings.textContent = "Fargene er dempet med lavere metning og kontrast for en roligere spillvisning.";
+      showDialog("Innstillinger", "Visningsvalg.", settings);
+    }
+
+    document.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-action]");
+      if (!button) return;
+      if (button.dataset.action === "new-game") startNewGame();
+      if (button.dataset.action === "continue") continueGame();
+      if (button.dataset.action === "character") openCharacter();
+      if (button.dataset.action === "settings") openSettings();
+      if (button.dataset.action === "exit") showToast("Du kan nå lukke spillfanen.");
+      if (button.dataset.action === "home") {
+        gameScreen.hidden = true;
+        titleScreen.hidden = false;
+      }
+      if (button.dataset.action === "map" || button.dataset.action === "buildings") openBuildings();
+      if (button.dataset.action === "location") openLocation(button.dataset.location);
+      if (button.dataset.action === "quest") openQuest();
+      if (button.dataset.action === "prison-day") servePrisonDay(false);
+      if (button.dataset.action === "prison-work") servePrisonDay(true);
+      if (button.dataset.action === "prison-lawyer") showToast("Forsvareren gjennomgår bevisene og soningsavtalen.");
+      if (button.dataset.action === "care-treat") treatCare(false);
+      if (button.dataset.action === "care-rehab") treatCare(true);
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !dialog.open && !gameScreen.hidden) {
+        gameScreen.hidden = true;
+        titleScreen.hidden = false;
+      }
+      if (gameScreen.hidden || dialog.open) return;
+      if (event.key.toLowerCase() === "m") openBuildings();
+      if (event.key.toLowerCase() === "q") openQuest();
+    });
+
+    document.querySelector(".dialog-close").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  </script>
+</body>
+</html>
