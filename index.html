@@ -61,6 +61,23 @@
     #cutscene .cut-title { max-width:min(720px,calc(100vw - 32px)); text-align:center; }
     #cutscene h2 { font-size:clamp(42px,10vw,92px); margin:0; letter-spacing:-.04em; }
     #cutscene p { color:#dce7ef; font-size:clamp(16px,3vw,24px); }
+    #legacy-cutscene {
+      position:fixed; inset:0; z-index:29; display:grid; place-items:center;
+      background:
+        linear-gradient(rgba(4,8,13,.72),rgba(4,8,13,.94)),
+        url("assets/framside.png") center/cover no-repeat;
+      text-align:center;
+    }
+    #legacy-cutscene.hidden { display:none; }
+    #legacy-cutscene h2 { margin:0; font-size:clamp(34px,8vw,84px); letter-spacing:-.04em; }
+    #legacy-cutscene p { max-width:620px; margin:12px auto 20px; color:#dce7ef; font-size:clamp(16px,3vw,24px); }
+    .puppy-mark {
+      width:92px; height:92px; margin:0 auto 18px;
+      display:grid; place-items:center;
+      border:3px solid #e8d2a2; border-radius:50%;
+      background:#2e3a42; color:#e8d2a2;
+      font-size:48px; box-shadow:0 12px 40px #000;
+    }
     #skip-intro {
       position: absolute; right: 18px; bottom: 18px; z-index: 31;
       min-height: 44px; padding: 8px 15px;
@@ -205,6 +222,15 @@
     </div>
   </section>
 
+  <section id="legacy-cutscene" class="hidden">
+    <div>
+      <div class="puppy-mark">V</div>
+      <h2>SØNNENS VALP</h2>
+      <p>Han sitter igjen alene — den lille valpen hans er alt som blir igjen av familien.</p>
+      <button class="menu-btn" id="continue-after-puppy">Fortsett historien</button>
+    </div>
+  </section>
+
   <main id="game" class="hidden">
     <div id="viewport">
       <div id="world">
@@ -267,7 +293,7 @@
     let keys={}, pos={x:650,y:430};
     let life;
     try { life=JSON.parse(localStorage.getItem(saveKey))||null; } catch {}
-    life=life||{age:16,health:100,diseases:[],social:60,children:0,relationships:[],prisonDays:0,prisonReason:"",care:"Ingen",injury:"Ingen",coma:false,deceased:false,inventory:["Mobil","Nøkkelkort"],money:500,role:"Ikke valgt"};
+    life=life||{age:16,health:100,diseases:[],social:60,children:0,relationships:[],prisonDays:0,prisonReason:"",care:"Ingen",injury:"Ingen",coma:false,deceased:false,inventory:["Mobil","Nøkkelkort","Sønnens valp"],puppy:true,money:500,role:"Ikke valgt"};
 
     const locations={
       square:{name:"Grønland torg",desc:"Marked, arbeid, sivile og politioppdrag.",choices:[
@@ -406,7 +432,16 @@
       document.querySelector("#cutscene").classList.add("hidden");
       intro.classList.add("hidden");game.classList.remove("hidden");updateStatus();camera();
     }
-    function endIntro(){intro.classList.add("hidden");showCutscene();}
+    function showLegacyCutscene(){
+      intro.classList.add("hidden");
+      const legacy=document.querySelector("#legacy-cutscene");
+      legacy.classList.remove("hidden");
+    }
+    function continueAfterPuppy(){
+      document.querySelector("#legacy-cutscene").classList.add("hidden");
+      showCutscene();
+    }
+    function endIntro(){showLegacyCutscene();}
     function chooseRole(){
       const w=document.createElement("div");w.className="choices";
       [["Lovlig","Stabil jobb, politikk og sivil trygghet"],["Kriminell","Risiko, ulovlige nettverk og fengsel"],["Dobbeltliv","Lovlig fasade og skjult kriminell verden"]].forEach(([role,desc])=>{
@@ -419,6 +454,7 @@
     introVideo.onended=endIntro;
     document.querySelector("#skip-intro").onclick=endIntro;
     document.querySelector("#enter-game").onclick=enterGame;
+    document.querySelector("#continue-after-puppy").onclick=continueAfterPuppy;
 
     document.addEventListener("click",(e)=>{
       const btn=e.target.closest("[data-action]");
