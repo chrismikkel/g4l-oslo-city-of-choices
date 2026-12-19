@@ -298,7 +298,11 @@
     let keys={}, pos={x:650,y:430};
     let life;
     try { life=JSON.parse(localStorage.getItem(saveKey))||null; } catch {}
-    life=life||{age:16,health:100,diseases:[],social:60,children:0,relationships:[],prisonDays:0,prisonReason:"",care:"Ingen",injury:"Ingen",coma:false,deceased:false,inventory:["Mobil","Nøkkelkort","Sønnens valp"],puppy:true,money:500,role:"Ikke valgt"};
+    life=life||{age:16,health:100,diseases:[],social:60,children:0,relationships:[],prisonDays:0,prisonReason:"",care:"Ingen",injury:"Ingen",coma:false,deceased:false,inventory:["Mobil","Nøkkelkort","Sønnens valp"],puppy:true,money:500,role:"Ikke valgt",trial:{status:"Ingen sak",charge:"Ingen",evidence:"Lav",decision:"Ikke avgjort",appeal:false},accidents:[],criminalRecord:[],inspectionRisk:0};
+    life.trial=life.trial||{status:"Ingen sak",charge:"Ingen",evidence:"Lav",decision:"Ikke avgjort",appeal:false};
+    life.accidents=life.accidents||[];
+    life.criminalRecord=life.criminalRecord||[];
+    life.inspectionRisk=life.inspectionRisk||0;
 
     const locations={
       square:{name:"Grønland torg",desc:"Marked, arbeid, sivile og politioppdrag.",choices:[
@@ -326,12 +330,16 @@
       court:{name:"Oslo tingrett",desc:"Dom, forsvarer, bevis og soningsavgjørelse.",choices:[
         ["Be om forsvarer","Rettssaken får lovlig bistand","Forbered forsvaret"],
         ["Se etterforskning","Bevis vurderes uten selvmedvirkning","Se bevis"],
-        ["Velg forelegg","Avtalen er en lovlig domsvalgmulighet","Rettssak besluttet"]
+        ["Velg forelegg","Avtalen er en lovlig domsvalgmulighet","Rettssak besluttet"],
+        ["Krev full rettssak","Dommeren vurderer beviser, vitner og forsvaret","Dom avsagt"],
+        ["Anke dommen","Ankeavgjørelse kan redusere eller opprettholde straffen","Anke vurderes"]
       ]},
       hospital:{name:"Oslo universitetssykehus",desc:"Akuttmottak, kirurgi, koma og alderomsorg.",choices:[
         ["Motta lettere behandling","Lett skade stabiliseres","Behandlet"],
         ["Akutt alvorlig behandling","Alvorlig skade krever lang omsorg","Skade i behandling"],
-        ["Akutt kritisk behandling","Kritisk fare kan gi koma eller død","Intensiv behandling"]
+        ["Akutt kritisk behandling","Kritisk fare kan gi koma eller død","Intensiv behandling"],
+        ["Registrer trafikkulykke","Politiet, sykehus og forsikring behandles separat","Ulykkessak"],
+        ["Start arbeidsulykkeskontroll","Arbeidsgiver og Helse, miljø og sikkerhet vurderer saken","Arbeidssak"]
       ]},
       prison:{name:"Oslo fengsel",desc:"Fengsel er en spillverden der soning teller dag for dag.",choices:[
         ["Fullfør ett soningsdøgn","Dagene går ned","Soning"],
@@ -376,9 +384,22 @@
       let disease=life.diseases.length?life.diseases.join(", "):"Ingen registrerte sykdommer";
       let prison=life.prisonDays?` | Fengsel: ${life.prisonDays} dager igjen`:"";
       let care=life.care!="Ingen"?` | ${life.care}`:"";
-      statusBox.innerHTML=`<strong>${life.age} år</strong> · ${life.role||"Ubestemt livsstil"} · Helse ${life.health}% · Fellesskap ${life.social}%<br>${disease}${prison}${care}<br>${life.children} barn · ${life.money} kr`;
+      let trial=life.trial.status!="Ingen sak"?` | ${life.trial.status}: ${life.trial.charge}`:"";
+      statusBox.innerHTML=`<strong>${life.age} år</strong> · ${life.role||"Ubestemt livsstil"} · Helse ${life.health}% · Fellesskap ${life.social}%<br>${disease}${prison}${care}${trial}<br>${life.children} barn · ${life.money} kr`;
     }
     function toastMsg(s){toast.textContent=s;toast.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove("show"),2400);}
+    function advanceAge(){
+      if(life.deceased) return;
+      life.age++;
+      life.health=Math.max(5,life.health-(life.age>=60?2:1));
+      if(life.prisonDays>0){life.prisonDays--;if(life.prisonDays===0)life.prisonReason=""}
+      if(life.age>=50&&!life.diseases.includes("Høyt blodtrykk")&&life.health<92)life.diseases.push("Høyt blodtrykk");
+      if(life.age>=65&&!life.diseases.includes("Artrose"))life.diseases.push("Artrose");
+      if(life.age>=70&&!life.diseases.includes("Nedsatt syn eller hørsel"))life.diseases.push("Nedsatt syn eller hørsel");
+      if(life.age>=78&&!life.diseases.includes("Minnesvikt"))life.diseases.push("Minnesvikt");
+      if(life.health<=5||life.age>=105){life.deceased=true;life.care="Livsavslutning";}
+      save();
+    }
     function showDialog(title,desc,content){
       dialogTitle.textContent=title;dialogDesc.textContent=desc;dialogBody.replaceChildren(content);
       if(!dialog.open)dialog.showModal();
@@ -389,19 +410,32 @@
       loc.choices.forEach(([label,result,next])=>{
         const b=document.createElement("button");b.className="choice";b.textContent=label;
         b.onclick=()=>{
+          if(id==="court"){
+            if(label.includes("forsvarer")){life.trial.status="Tiltale og forsvarsforberedelse";life.trial.evidence="Bevis gjennomgås";}
+            if(label.includes("etterforskning")){life.trial.status="Aktiv etterforskning";life.trial.evidence="Politi og vitner registrert";}
+            if(label.includes("forelegg")){life.trial.status="Dom avgjort";life.trial.decision="Forelegg akseptert";life.prisonDays=life.prisonDays||30;}
+            if(label.includes("full rettssak")){life.trial.status="Rettssak";life.trial.decision=life.trial.evidence==="Sterkt bevis"? "Dømt etter bevisvurdering":"Tiltale vurderes";}
+            if(label.includes("Anke")){life.trial.appeal=true;life.trial.status="Anke under vurdering";}
+          }
+          if(id==="hospital"&&label.includes("ulykke")){life.accidents.push(label.includes("trafikk")?"Trafikkulykke":"Arbeidsulykke");life.injury=label.includes("trafikk")?"Alvorlig trafikkulykke":"Arbeidsrelatert skade";life.health=Math.max(20,life.health-28);life.care="Sykehus og forsikring";life.trial.status=life.trial.status==="Ingen sak"?"Foreløpig ulykkessak":life.trial.status;}
           if(id==="underworld"&&label.includes("Risikosak")){
             life.prisonDays=life.prisonDays|| (label.includes("død")?365:180);
             life.prisonReason=label.includes("død")?"Alvorlig fiktiv voldssak":"Fiktiv kidnapping eller ran";
             life.criminalRecord=(life.criminalRecord||[]).concat(life.prisonReason);
+            life.trial={status:"Aktiv tiltale",charge:life.prisonReason,evidence:"Under etterforskning",decision:"Ikke avgjort",appeal:false};
             playCinematic("KRIMINELL KONFLIKT","Hendelsen får politiet, retten og fengselet til å reagere. Ingen metode eller våpenhandling vises.");
           }
           if((id==="house"||id==="hotel")&&label.includes("Risikabelt")){
             life.inspectionRisk=Math.min(100,(life.inspectionRisk||0)+25);
             life.prisonDays=life.prisonDays||7;
             life.prisonReason=id==="house"?"Dom for inngrep i privat bolig":"Dom for inngrep på hotell";
+            life.trial={status:"Aktiv tiltale",charge:life.prisonReason,evidence:"Lavt bevisnivå",decision:"Ikke avgjort",appeal:false};
             playCinematic(id==="house"?"PRIVAT HUS":"HOTELL","Det risikable valget utløser etterforskning. Christoffer møter rettssystemets konsekvenser.");
           }
-          if(id==="palace"&&label.includes("risikabelt")) playCinematic("SLOTTETS ALARM","Sikkerheten reagerer. Saken går videre til politiet og en mulig rettssak.");
+          if(id==="palace"&&label.includes("risikabelt")){
+            life.trial={status:"Aktiv tiltale",charge:"Risikabelt inngrep mot fiktivt slott",evidence:"Politiet undersøker",decision:"Ikke avgjort",appeal:false};
+            playCinematic("SLOTTETS ALARM","Sikkerheten reagerer. Saken går videre til politiet og en mulig rettssak.");
+          }
           if(id==="court"&&label.includes("forsvarer")) playCinematic("RETTSSAK","Bevis og vitner blir vurderte. Christoffer står fram i sin opprinnelige rolle.");
           if(id==="police"&&label.includes("patrulje")) playCinematic("OSLO PATROLJE","Christoffer hjelper sivile i kaoset og rapporterer til politiet.");
           if(id==="police"&&label.includes("organisasjon")) playCinematic("ULOVLIG NETTVERK","Etterforskningen åpner en ny konflikt uten detaljerte lovbruddsinstruksjoner.");
@@ -445,17 +479,19 @@
     function openCharacter(){
       const wrap=document.createElement("div");wrap.className="choices";
       const p=document.createElement("p");
-      p.textContent=`Christoffer · ${life.age} år · Helse ${life.health}% · Barn ${life.children} · ${life.diseases.length?life.diseases.join(", "):"Ingen registrerte sykdommer"}`;
+      p.textContent=`Christoffer · ${life.age} år · Helse ${life.health}% · Barn ${life.children} · ${life.diseases.length?life.diseases.join(", "):"Ingen registrerte sykdommer"} · ${life.trial.status}: ${life.trial.charge} · Bevis: ${life.trial.evidence} · ${life.deceased?"Avdød":"Levende"}`;
       wrap.append(p);
-      [["Lev ett år",()=>{if(life.deceased)return;life.age++;life.health=Math.max(20,life.health-(life.age>=60?2:1));if(life.age>=65&&!life.diseases.includes("Artrose"))life.diseases.push("Artrose");if(life.age>=78&&!life.diseases.includes("Minnesvikt"))life.diseases.push("Minnesvikt");save();openCharacter();}],
-       ["Lev fem år",()=>{for(let i=0;i<5;i++){if(life.deceased)break;life.age++;life.health=Math.max(20,life.health-(life.age>=60?2:1));}save();openCharacter();}],
+      [["Lev ett år",()=>{advanceAge();openCharacter();}],
+       ["Lev fem år",()=>{for(let i=0;i<5;i++)advanceAge();openCharacter();}],
        ["Velg lovlig livsstil",()=>{life.role="Lovlig";save();toastMsg("Livsstil endret til Lovlig.");openCharacter();}],
        ["Velg kriminell livsstil",()=>{life.role="Kriminell";save();toastMsg("Livsstil endret til Kriminell.");openCharacter();}],
        ["Velg dobbeltliv",()=>{life.role="Dobbeltliv";save();toastMsg("Livsstil endret til Dobbeltliv.");openCharacter();}],
        ["Ta omsorg for to barn",()=>{if(life.age<18){toastMsg("Barneomsorg låses til 18 år.");return;}life.children=life.children||2;life.social=Math.min(100,life.social+10);save();openCharacter();}],
        ["Start voksenforhold",()=>{if(life.age<18){toastMsg("Voksenforhold låses til 18 år.");return;}life.relationships=["Hovedforhold"];save();openCharacter();}],
        ["Diskuter trekantforhold",()=>{if(life.age<18){toastMsg("Voksenforhold låses til 18 år.");return;}life.relationships=["Åpent forhold under diskusjon"];save();openCharacter();}],
-       ["Test voksen helse",()=>{if(life.age<18){toastMsg("Voksenhelse låses til 18 år.");return;}life.health=Math.min(100,life.health+4);toastMsg("Helsekontroll og forebygging registrert.");save();openCharacter();}]
+       ["Test voksen helse",()=>{if(life.age<18){toastMsg("Voksenhelse låses til 18 år.");return;}life.health=Math.min(100,life.health+4);toastMsg("Helsekontroll og forebygging registrert.");save();openCharacter();}],
+       ["Registrer alvorlig sykdom",()=>{life.diseases=["Høyt blodtrykk","Kronisk lungesykdom"];life.health=Math.max(20,life.health-18);life.care="Medisinsk behandling";save();openCharacter();}],
+       ["Registrer kritisk ulykke",()=>{life.accidents.push("Alvorlig ulykke");life.injury="Kritisk skade";life.health=Math.max(5,life.health-55);life.coma=life.health<45;life.care="Intensiv behandling";if(life.health<=20)life.deceased=true;save();openCharacter();}]
       ].forEach(([label,fn])=>{const b=document.createElement("button");b.className="choice";b.textContent=label;b.onclick=fn;wrap.append(b);});
       showDialog("Karakter og livssyklus","Alt lagres på denne enheten.",wrap);
     }
