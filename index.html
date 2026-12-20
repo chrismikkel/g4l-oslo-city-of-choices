@@ -114,6 +114,16 @@
       font-size: 12px; font-weight: 900; color: #fff;
       text-shadow: 0 1px 2px #000;
     }
+    .dog-marker {
+      position:absolute; z-index:7; width:34px; height:34px;
+      border:2px solid #0b0d10; border-radius:50%;
+      background:#050607; color:#e8eff4;
+      display:grid; place-items:center;
+      box-shadow:0 5px 14px rgba(0,0,0,.75);
+      font-size:10px; font-weight:900;
+      pointer-events:none;
+    }
+    .dog-marker.guard { border-color:#9cc7d8; }
     .building-marker {
       position: absolute; z-index: 5; width: 44px; height: 44px;
       border: 2px solid rgba(255,255,255,.72); border-radius: 50%;
@@ -247,8 +257,11 @@
         <button class="building-marker" style="left:900px;top:630px" data-location="police">P</button>
         <button class="building-marker" style="left:720px;top:690px" data-location="rehab">R</button>
         <button class="building-marker" style="left:205px;top:610px" data-location="house">H</button>
+        <div class="dog-marker" id="dog-marker" style="left:238px;top:626px">XXL</div>
         <button class="building-marker" style="left:1080px;top:200px" data-location="hotel">H</button>
         <button class="building-marker" style="left:1300px;top:680px" data-location="underworld">U</button>
+        <button class="building-marker" style="left:390px;top:180px" data-location="chapel">K</button>
+        <button class="building-marker" style="left:520px;top:180px" data-location="estate">A</button>
       </div>
     </div>
     <header id="hud">
@@ -298,11 +311,20 @@
     let keys={}, pos={x:650,y:430};
     let life;
     try { life=JSON.parse(localStorage.getItem(saveKey))||null; } catch {}
-    life=life||{age:16,health:100,diseases:[],social:60,children:0,relationships:[],prisonDays:0,prisonReason:"",care:"Ingen",injury:"Ingen",coma:false,deceased:false,inventory:["Mobil","Nøkkelkort","Sønnens valp"],puppy:true,money:500,role:"Ikke valgt",trial:{status:"Ingen sak",charge:"Ingen",evidence:"Lav",decision:"Ikke avgjort",appeal:false},accidents:[],criminalRecord:[],inspectionRisk:0};
+    life=life||{age:16,health:100,diseases:[],social:60,children:0,relationships:[],prisonDays:0,prisonReason:"",care:"Ingen",injury:"Ingen",coma:false,deceased:false,inventory:["Mobil","Nøkkelkort","Sønnens valp"],puppy:true,money:500,role:"Ikke valgt",trial:{status:"Ingen sak",charge:"Ingen",evidence:"Lav",decision:"Ikke avgjort",appeal:false},accidents:[],criminalRecord:[],inspectionRisk:0,dog:{name:"Bull XXL",breed:"Svart XXL Bull",home:true,loyalty:70,training:50,aggression:85,wellbeing:100}};
+    life.dog=life.dog||{name:"Bull XXL",breed:"Svart XXL Bull",home:true,loyalty:70,training:50,aggression:85,wellbeing:100};
     life.trial=life.trial||{status:"Ingen sak",charge:"Ingen",evidence:"Lav",decision:"Ikke avgjort",appeal:false};
     life.accidents=life.accidents||[];
     life.criminalRecord=life.criminalRecord||[];
     life.inspectionRisk=life.inspectionRisk||0;
+    life.family=life.family||[
+      {name:"Mor",relation:"Mor",alive:true},
+      {name:"Far",relation:"Far",alive:true},
+      {name:"Søster",relation:"Søster",alive:true},
+      {name:"Venn 1",relation:"Venn",alive:true}
+    ];
+    life.familyDeaths=life.familyDeaths||[];
+    life.funeral=life.funeral||{status:"Ingen begravelse",person:"",estate:"Ikke behandlet"};
 
     const locations={
       square:{name:"Grønland torg",desc:"Marked, arbeid, sivile og politioppdrag.",choices:[
@@ -364,7 +386,11 @@
       house:{name:"Privat hus",desc:"Alle hus i byen har lovlig inngang, avtalt møte eller risikable ulovlige valg.",choices:[
         ["Ring på døren","Lovlig kontakt eller avslag","Avtalt besøk"],
         ["Søk mistet eiendel","Henvendelse til politiet eller eier","Eiendelskontakt"],
-        ["Risikabelt inngrep","Ingen teknisk fremgangsmåte; politiet og retten reagerer","Hus-sak"]
+        ["Risikabelt inngrep","Ingen teknisk fremgangsmåte; politiet og retten reagerer","Hus-sak"],
+        ["Ta Bull XXL med ut","Den svarte XXL-bullen får våken og skummel tilstedeværelse hjemme og ute","Bull XXL følger med"],
+        ["La Bull XXL være hjemme","Hundens sikkerhet og verdi i hjemmet øker mens du er ute","Bull XXL venter hjemme"],
+        ["Tren Bull XXL","Trening gir bedre kontroll og ansvarlig oppførsel","Trening fullført"],
+        ["Gi Bull XXL mat og hvile","Hundens velvære og ro forbedres","Velvære forbedret"]
       ]},
       hotel:{name:"Oslo hotell",desc:"Rom, møter, ankomster og kriminalitet etter lovlig resepsjonskontakt.",choices:[
         ["Bestill lovlig rom","Resepsjonen registrerer oppholdet","Rom bekreftet"],
@@ -376,6 +402,17 @@
         ["Levere eiendeler tilbake","Politiet og rettssystemet får kontroll","Lovlig oppgjør"],
         ["Risikosak: kidnapping eller ran","Hendelsen er fiktiv og konsekvensbasert; ingen fremgangsmåte vises","Rettssak"],
         ["Risikosak: død og våpen","Ingen våpeninstruks eller metode vises; etterforskning og dom følger","Alvorlig rettssak"]
+      ]},
+      chapel:{name:"Oslo kapell og begravelsessted",desc:"Visning av den døde, minnestund, begravelse og familiehilsen.",choices:[
+        ["Se den avdøde i kapellet","Du får et rolig siste øyeblikk med familien","Siste farvel"],
+        ["Delta i begravelsen","Begravelsen samler familie og venner","Begravelsen fullføres"],
+        ["Snakk med gravferdsrådgiver","Praktisk plan, gjestliste og etterlatte ordnes","Gravferd planlagt"]
+      ]},
+      estate:{name:"Arveadvokat og bobestyrer",desc:"Testament, eiendom, gjeld, forsikring og arveoppgjør.",choices:[
+        ["Les testamentet","Arven og ønskene behandles saklig","Testament gjennomgått"],
+        ["Opprett samboer- eller arveavtale","Boet og omsorg blir dokumentert","Avtale opprettet"],
+        ["Betal gjeld og avgifter","De etterlatte frigjør eller reduserer boet","Boets gjeld behandlet"],
+        ["Fordel arven mellom familie og venner","Fordelingen påvirker relasjoner og økonomi","Arveoppgjør fullført"]
       ]}
     };
 
@@ -385,7 +422,15 @@
       let prison=life.prisonDays?` | Fengsel: ${life.prisonDays} dager igjen`:"";
       let care=life.care!="Ingen"?` | ${life.care}`:"";
       let trial=life.trial.status!="Ingen sak"?` | ${life.trial.status}: ${life.trial.charge}`:"";
-      statusBox.innerHTML=`<strong>${life.age} år</strong> · ${life.role||"Ubestemt livsstil"} · Helse ${life.health}% · Fellesskap ${life.social}%<br>${disease}${prison}${care}${trial}<br>${life.children} barn · ${life.money} kr`;
+      let funeral=life.funeral.status!="Ingen begravelse"?` | ${life.funeral.status}`:"";
+      let dog=` | ${life.dog.name}: ${life.dog.home?"hjemme":"følger med"}`;
+      statusBox.innerHTML=`<strong>${life.age} år</strong> · ${life.role||"Ubestemt livsstil"} · Helse ${life.health}% · Fellesskap ${life.social}%<br>${disease}${prison}${care}${trial}${funeral}${dog}<br>${life.children} barn · ${life.money} kr`;
+      const dogMarker=document.querySelector("#dog-marker");
+      if(dogMarker){
+        dogMarker.classList.toggle("guard",life.dog.training>=60);
+        dogMarker.classList.toggle("hidden",!life.dog.home);
+        dogMarker.title=`${life.dog.name} · ${life.dog.breed}`;
+      }
     }
     function toastMsg(s){toast.textContent=s;toast.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove("show"),2400);}
     function advanceAge(){
@@ -410,6 +455,26 @@
       loc.choices.forEach(([label,result,next])=>{
         const b=document.createElement("button");b.className="choice";b.textContent=label;
         b.onclick=()=>{
+          if(id==="house"){
+            if(label.includes("Ta Bull XXL med ut")){life.dog.home=false;life.dog.loyalty=Math.min(100,life.dog.loyalty+5);}
+            if(label.includes("La Bull XXL være hjemme")){life.dog.home=true;life.dog.wellbeing=Math.min(100,life.dog.wellbeing+4);}
+            if(label.includes("Tren Bull XXL")){life.dog.training=Math.min(100,life.dog.training+12);life.dog.aggression=Math.max(20,life.dog.aggression-8);}
+            if(label.includes("Gi Bull XXL")){life.dog.wellbeing=Math.min(100,life.dog.wellbeing+12);life.dog.loyalty=Math.min(100,life.dog.loyalty+4);}
+            life.inventory=life.inventory||[];
+            if(!life.inventory.includes("Bull XXL"))life.inventory.push("Bull XXL");
+          }
+          if(id==="chapel"){
+            life.funeral.status=label.includes("begraves")||label.toLowerCase().includes("begravelsen")?"Begravelse fullført":"Kapellbesøk eller planlegging";
+            life.funeral.person=life.familyDeaths[0]||"Avdød pårørende";
+            life.social=Math.max(0,life.social-4);
+            if(label.includes("begraves")||label.toLowerCase().includes("begravelsen"))playCinematic("BEGRAVELSE","Du ser den avdøde i kapellet og står sammen med familien og vennene.");
+          }
+          if(id==="estate"){
+            life.funeral.status="Arveoppgjør pågår";
+            life.funeral.estate=label.includes("gjeld")?"Gjeld behandlet":label.includes("Fordel")?"Arven fordelt":label.includes("Les")?"Testament lest":"Avtale opprettet";
+            if(label.includes("Fordel")){life.money=Math.max(0,life.money+250000);life.social=Math.max(0,life.social-3);}
+            if(label.includes("gjeld")){life.money=Math.max(0,life.money-50000);}
+          }
           if(id==="court"){
             if(label.includes("forsvarer")){life.trial.status="Tiltale og forsvarsforberedelse";life.trial.evidence="Bevis gjennomgås";}
             if(label.includes("etterforskning")){life.trial.status="Aktiv etterforskning";life.trial.evidence="Politi og vitner registrert";}
@@ -479,7 +544,8 @@
     function openCharacter(){
       const wrap=document.createElement("div");wrap.className="choices";
       const p=document.createElement("p");
-      p.textContent=`Christoffer · ${life.age} år · Helse ${life.health}% · Barn ${life.children} · ${life.diseases.length?life.diseases.join(", "):"Ingen registrerte sykdommer"} · ${life.trial.status}: ${life.trial.charge} · Bevis: ${life.trial.evidence} · ${life.deceased?"Avdød":"Levende"}`;
+      const familyStatus=life.family.filter(x=>x.alive).map(x=>`${x.name} (${x.relation})`).join(", ")||"Ingen levende familie registrert";
+      p.textContent=`Christoffer · ${life.age} år · Helse ${life.health}% · Barn ${life.children} · ${life.diseases.length?life.diseases.join(", "):"Ingen registrerte sykdommer"} · ${life.trial.status}: ${life.trial.charge} · Bevis: ${life.trial.evidence} · Familie: ${familyStatus} · Arveoppgjør: ${life.funeral.estate}`;
       wrap.append(p);
       [["Lev ett år",()=>{advanceAge();openCharacter();}],
        ["Lev fem år",()=>{for(let i=0;i<5;i++)advanceAge();openCharacter();}],
@@ -491,7 +557,10 @@
        ["Diskuter trekantforhold",()=>{if(life.age<18){toastMsg("Voksenforhold låses til 18 år.");return;}life.relationships=["Åpent forhold under diskusjon"];save();openCharacter();}],
        ["Test voksen helse",()=>{if(life.age<18){toastMsg("Voksenhelse låses til 18 år.");return;}life.health=Math.min(100,life.health+4);toastMsg("Helsekontroll og forebygging registrert.");save();openCharacter();}],
        ["Registrer alvorlig sykdom",()=>{life.diseases=["Høyt blodtrykk","Kronisk lungesykdom"];life.health=Math.max(20,life.health-18);life.care="Medisinsk behandling";save();openCharacter();}],
-       ["Registrer kritisk ulykke",()=>{life.accidents.push("Alvorlig ulykke");life.injury="Kritisk skade";life.health=Math.max(5,life.health-55);life.coma=life.health<45;life.care="Intensiv behandling";if(life.health<=20)life.deceased=true;save();openCharacter();}]
+       ["Registrer kritisk ulykke",()=>{life.accidents.push("Alvorlig ulykke");life.injury="Kritisk skade";life.health=Math.max(5,life.health-55);life.coma=life.health<45;life.care="Intensiv behandling";if(life.health<=20)life.deceased=true;save();openCharacter();}],
+       ["Meld dødsfall i familien",()=>{const person=life.family.find(x=>x.alive);if(!person){toastMsg("Ingen levende familie registrert.");return;}person.alive=false;life.familyDeaths.unshift(person.name);life.funeral={status:"Begravelse planlagt",person:person.name,estate:"Ikke behandlet"};life.social=Math.max(0,life.social-15);save();openCharacter();playCinematic("FAMILIEDØDSFALL",`${person.name} er død. Familien samles for kapellbesøk, begravelse og arveoppgjør.`);}],
+       ["Kontakt arveadvokat",()=>{dialog.close();openLocation("estate");}],
+       ["Besøk kapell og begravelser",()=>{dialog.close();openLocation("chapel");}]
       ].forEach(([label,fn])=>{const b=document.createElement("button");b.className="choice";b.textContent=label;b.onclick=fn;wrap.append(b);});
       showDialog("Karakter og livssyklus","Alt lagres på denne enheten.",wrap);
     }
@@ -572,6 +641,12 @@
     }
     function updatePlayer(){
       player.style.left=`${pos.x}px`;player.style.top=`${pos.y}px`;
+      const dogMarker=document.querySelector("#dog-marker");
+      if(dogMarker&&!life.dog.home){
+        dogMarker.classList.remove("hidden");
+        dogMarker.style.left=`${pos.x-34}px`;
+        dogMarker.style.top=`${pos.y+18}px`;
+      }
       let nearest=null,dist=999;
       document.querySelectorAll(".building-marker").forEach(m=>{
         m.classList.remove("near");
